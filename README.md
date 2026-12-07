@@ -2,15 +2,15 @@
 
 Illini Finders · CS 409 Final Project
 
-University of Illinois students use this app to search items found on campus, post items they found or lost, and get notified as soon as someone claims or responds. A finder checks ownership with a private question before contact details are shared. All starter data and accounts are fictional.
+University of Illinois students can search for lost belongings, post items they’ve found, and arrange a handoff after verifying ownership. All starter data and accounts are fictional.
 
 ## Features
 
 - **Browse found items and lost reports.** Search by keyword, category, building, and date. View results as a gallery, a list, or on a campus map.
-- **Post a found item.** Add a photo, the location (building or map pin), and a verification question only the owner can answer.
+- **Post a found item.** Add a photo, a location (building or map pin), and a public verification question. Ask about a detail the owner would know and keep the answer out of the photo and description.
 - **Post a lost item.** This was added after the heuristic evaluation. Describe what you lost and where. A photo is optional. Anyone who picked it up can respond with **I found this**.
-- **Claims and responses.** The poster approves or declines each one. After approval, both people see each other's email so they can arrange a handoff. The poster then marks the item **Returned** or **Recovered**.
-- **Live notifications.** This was also added after the heuristic evaluation. A bell in the header shows unread updates. New claims, responses, and decisions arrive instantly through server-sent events, with no page refresh.
+- **Claims and responses.** Claimants answer the finder’s question privately. Only the claimant and the finder can see that answer. Once the poster approves a claim or response, the two people can see each other’s email addresses and arrange a handoff. The poster then marks the item **Returned** or **Recovered**.
+- **Live notifications.** The bell shows unread updates. Select a notification to open the exact claim or response in **My Activity**, where you can review it or see the decision. When the live connection returns, the app fetches missed updates and refreshes the unread count automatically.
 - **Accounts.** Sign up, sign in, and sign out. Passwords are hashed, and sessions are stored on the server.
 - **Responsive layout** for phones, tablets, and desktops.
 
@@ -52,7 +52,7 @@ Both use the password `illini-demo-2026`. You can also click their names in the 
 | Avery Chen | avery@example.test |
 | Jordan Lee | jordan@example.test |
 
-To see live notifications, sign in as Avery in one browser and as Jordan in a private window. When Jordan claims **Blue metal water bottle**, Avery's bell updates right away.
+To try the notification flow, sign in as Avery in one browser and as Jordan in a private window. Have Jordan claim **Blue metal water bottle**. Open Avery’s bell and select Jordan’s notification to jump to the answer and review buttons. After Avery approves the claim, Jordan can open the decision from the bell to see Avery’s contact details.
 
 ## REST API
 

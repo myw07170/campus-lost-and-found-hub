@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ClipboardList, Inbox, Plus, ShieldCheck } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { useApp } from '../AppContext.jsx'
 import { AccountGate, BlankState, Dialog, ErrorMessage, HandoffContact, ItemMeta, ItemPhoto, ItemStatus, KindBadge } from '../components/ui.jsx'
 
@@ -33,10 +33,22 @@ function actionCopy(type, lost) {
   }[type]
 }
 
-function ClaimResponse({ listing, claim, review, onAction }) {
+function ClaimResponse({ listing, claim, review, onAction, targeted }) {
   const lost = listing.kind === 'lost'
+  const cardRef = useRef(null)
+  const { key } = useLocation()
+
+  // A new navigation can target the same claim. Background refreshes must not steal focus.
+  useEffect(() => {
+    if (!targeted) return
+    const card = cardRef.current
+    card.scrollIntoView({ block: card.offsetHeight > window.innerHeight ? 'end' : 'center' })
+    card.focus({ preventScroll: true })
+  }, [targeted, key])
+
   return (
-    <div className="claim-response">
+    <div ref={cardRef} className={`claim-response${targeted ? ' is-target' : ''}`}
+      tabIndex={targeted ? -1 : undefined}>
       <div className="claim-response-heading">
         <strong>{review ? claim.claimantName : lost ? 'Your message to the owner' : 'Your verification answer'}</strong>
         <ItemStatus status={claim.status} claim />
@@ -63,6 +75,7 @@ function ActivityContent() {
   const [error, setError] = useState('')
   const tab = params.get('tab') === 'claims' ? 'claims' : 'reports'
   const selected = params.get('report')
+  const targetClaimId = params.get('claimId')
   const reports = data.listings.filter((listing) => listing.ownerId === actorId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const myClaims = data.claims.filter((claim) => claim.claimantId === actorId)
@@ -143,7 +156,10 @@ function ActivityContent() {
                 </div>
                 {claims.length > 0 && (
                   <div className="report-claim-list" id={claimRegion} hidden={!expanded}>
-                    {expanded && claims.map((claim) => <ClaimResponse key={claim.id} listing={listing} claim={claim} review onAction={ask} />)}
+                    {expanded && claims.map((claim) => (
+                      <ClaimResponse key={claim.id} listing={listing} claim={claim} review onAction={ask}
+                        targeted={claim.id === targetClaimId} />
+                    ))}
                   </div>
                 )}
               </article>
@@ -169,7 +185,7 @@ function ActivityContent() {
                     <ItemMeta listing={listing} />
                   </div>
                 </div>
-                <ClaimResponse listing={listing} claim={claim} />
+                <ClaimResponse listing={listing} claim={claim} targeted={claim.id === targetClaimId} />
               </article>
             )
           })}

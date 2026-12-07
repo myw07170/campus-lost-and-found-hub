@@ -529,6 +529,8 @@ textarea.control { min-height: 84px; resize: vertical; }
 .report-actions .button, .claim-response .button { min-height: 36px; padding: 7px 10px; }
 .report-claim-list { display: grid; gap: 8px; }
 .claim-response { margin-top: 13px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #f7f9fd; font-size: .86rem; }
+.claim-response.is-target { border-color: var(--blue-ink); background: var(--blue-soft); scroll-margin-bottom: 6rem; }
+.claim-response.is-target:focus { outline: 3px solid #337ac5; outline-offset: 3px; }
 .claim-response-heading { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
 .response-question, .response-note { margin-top: 7px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
 .response-answer { margin-top: 5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

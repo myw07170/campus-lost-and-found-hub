@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bell, Check, ChevronDown, CircleAlert, ClipboardList, LogIn, LogOut, MapPin, Plus, X } from 'lucide-react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { AppProvider, useApp } from './AppContext.jsx'
@@ -13,9 +13,11 @@ import { Activity } from './pages/Activity.jsx'
 const ownerNotes = ['claim-submitted', 'response-submitted']
 
 function notificationLink(note) {
-  return ownerNotes.includes(note.type)
-    ? `/activity?tab=reports&report=${note.listingId}`
-    : '/activity?tab=claims'
+  const review = ownerNotes.includes(note.type)
+  const params = new URLSearchParams({ tab: review ? 'reports' : 'claims' })
+  if (review && note.listingId) params.set('report', note.listingId)
+  if (note.claimId) params.set('claimId', note.claimId)
+  return `/activity?${params}`
 }
 
 /** Closes a popover on outside click or Escape. */
@@ -167,7 +169,8 @@ function Layout() {
   const noticeMessage = typeof notice === 'string' ? notice : notice?.message
   const noticeKind = typeof notice === 'string' ? 'success' : notice?.kind
 
-  useEffect(() => {
+  // Reset the page before any route-specific effect focuses a notification target.
+  useLayoutEffect(() => {
     if (previousPath.current === pathname) return
     previousPath.current = pathname
     window.scrollTo(0, 0)
