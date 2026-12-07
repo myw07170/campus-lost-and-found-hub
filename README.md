@@ -1,56 +1,94 @@
 # Campus Lost & Found Hub
 
-Illini Finders · CS 409 · Part B functional prototype
+Illini Finders · CS 409 Final Project
 
-University of Illinois students can look up items found on campus, report a find, and verify ownership before arranging a return. All reports, accounts, and contact details in the starter data are fictional.
+University of Illinois students use this app to search items found on campus, post items they found or lost, and get notified as soon as someone claims or responds. A finder checks ownership with a private question before contact details are shared. All starter data and accounts are fictional.
+
+## Features
+
+- **Browse found items and lost reports.** Search by keyword, category, building, and date. View results as a gallery, a list, or on a campus map.
+- **Post a found item.** Add a photo, the location (building or map pin), and a verification question only the owner can answer.
+- **Post a lost item.** This was added after the heuristic evaluation. Describe what you lost and where. A photo is optional. Anyone who picked it up can respond with **I found this**.
+- **Claims and responses.** The poster approves or declines each one. After approval, both people see each other's email so they can arrange a handoff. The poster then marks the item **Returned** or **Recovered**.
+- **Live notifications.** This was also added after the heuristic evaluation. A bell in the header shows unread updates. New claims, responses, and decisions arrive instantly through server-sent events, with no page refresh.
+- **Accounts.** Sign up, sign in, and sign out. Passwords are hashed, and sessions are stored on the server.
+- **Responsive layout** for phones, tablets, and desktops.
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| Frontend | React 19, React Router 7 (hash routing), Vite 8, lucide-react icons |
+| Backend | Node.js 24 with Express 5. The REST API is under `/api`. |
+| Database | SQLite through Node's built-in `node:sqlite`. It needs no extra service. |
+| Auth | Passwords are hashed with `scrypt` and a per-user salt. Sessions use a random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie. Only the token's SHA-256 hash is stored. Sign-in and sign-up attempts are rate limited. |
+| Realtime | Server-sent events at `GET /api/events` |
+| Tests | `node:test`, covering the domain model and API integration |
 
 ## Run locally
 
-Use Node.js 24 LTS and npm. In Windows PowerShell, use `npm.cmd` if script execution is restricted.
+Use Node.js 24 (22.13 or newer also works). In Windows PowerShell, use `npm.cmd` if script execution is restricted.
 
 ```sh
 npm ci
-npm run dev
+npm run dev        # http://localhost:3000 serves the API and the React app with hot reload
 ```
 
-Open the local URL Vite prints. Use these commands to verify the production bundle.
+On first start, the database is created at `data/campus-lost-and-found.db` and filled with starter data. Other commands:
 
 ```sh
-npm test
-npm run build
-npm run preview
+npm test           # model and API tests
+npm run build      # production bundle in dist/
+npm start          # production server. Set NODE_ENV=production and run the build first.
+npm run seed       # reset the database to the starter data
 ```
 
-## Classroom walkthrough
+### Demo accounts
 
-Open the site in one browser tab and share mouse control. Select **Reset demo** if the browser has data from an earlier session. From the header, choose **Demo sign in** and select **Avery Chen** or **Jordan Lee**. Select the account name in the header to switch identities in the same tab. Use sample details and a non-sensitive photo. A sample photo is available at `src/assets/items/pouch.jpg`.
+Both use the password `illini-demo-2026`. You can also click their names in the sign-in dialog.
 
-| Task | What to try |
+| Name | Email |
 | --- | --- |
-| Browse for an item | Search for `water bottle`. Pick **Accessories**, **Grainger Engineering Library**, and **Last 7 days**. Switch from **Gallery** to **List** to **Map**. Open the item and return to the filtered results. Clear the filters to see the grouped Grainger marker. |
-| Post a found item | As either user, select **I found an item**. Add a title, category, date, description, photo, and ownership question. Try **Choose a building** or **Drop a pin** and confirm a nearby building. Review, publish, then locate the new report in **Browse** or **My Reports**. Edit or close it from **My Reports**. |
-| Claim, review, and return | As **Jordan Lee**, open **Blue metal water bottle** and submit a sample answer. Check **My Claims** for **Pending**. Switch to **Avery Chen**, find the bottle under **My Reports**, and approve the claim. Switch back to Jordan to see Avery’s demo contact details. As Avery, mark the report **Returned** after the simulated handoff. The seeded claim for **Red pocket notebook** can be used to try rejection. |
+| Avery Chen | avery@example.test |
+| Jordan Lee | jordan@example.test |
 
-**Reset demo** in the footer restores the starter data and signs out. Reports, claims, and uploaded photos stay in IndexedDB on the current browser and site. Demo identity is stored in the current tab. The prototype models claim visibility in its interface. Real authentication, API, server-side authorization, and a shared database are Part C work.
+To see live notifications, sign in as Avery in one browser and as Jordan in a private window. When Jordan claims **Blue metal water bottle**, Avery's bell updates right away.
 
-## Deploy to GitHub Pages
+## REST API
 
-1. Create or select a GitHub repository for the prototype and connect it as `origin`. Commit the source, including `package-lock.json` and `.github/workflows/pages.yml`, and push `main`.
-2. In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source.
-3. Run **Deploy prototype to GitHub Pages** from the **Actions** tab. The workflow runs tests, builds the app, and publishes `dist`. Later pushes to `main` trigger it automatically.
-4. Open the deployment URL shown in the workflow. Smoke-test a direct detail link such as `/#/items/bottle` relative to the site’s repository path.
+All bodies are JSON. Routes marked 🔒 need a signed-in session.
 
-The project uses relative asset paths and hash routing so it can run at a repository subpath. The files in `docs/` are local project references and are excluded from Git.
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/auth/register` | Create an account (`name`, `email`, `password`) and sign in |
+| POST | `/api/auth/login` | Sign in (`email`, `password`) |
+| POST | `/api/auth/logout` | Sign out |
+| GET | `/api/auth/me` | Current user, or `null` |
+| GET | `/api/listings` | All found and lost posts |
+| GET | `/api/listings/:id` | One post |
+| POST | `/api/listings` 🔒 | Create a post (`kind`: `found` or `lost`) |
+| PATCH | `/api/listings/:id` 🔒 | Owner only. Edit the post, or change `status` to `closed` or `returned`. |
+| POST | `/api/listings/:id/claims` 🔒 | Claim a found item, or respond to a lost report |
+| GET | `/api/claims` 🔒 | Claims you sent and claims on your posts |
+| PATCH | `/api/claims/:id` 🔒 | Poster only. Set `status` to `approved` or `rejected`. |
+| GET | `/api/notifications` 🔒 | Your latest notifications and unread count |
+| POST | `/api/notifications/read` 🔒 | Mark notifications read (all, or the `ids` given) |
+| GET | `/api/events` 🔒 | Server-sent event stream of live updates |
+| GET | `/api/photos/:id` | Uploaded item photo |
+
+The server checks permissions on every request. Only the poster can edit, close, or decide claims. A claim's answer is visible only to the claimant and the poster. Contact details are shared only after approval.
+
+## Heuristic evaluation and changes
+
+The in-class heuristic evaluation (Nov 17) produced two main findings:
+
+1. **Visibility of system status.** Finders had to refresh the page to learn that someone claimed their item. **Change:** we added a notification bell with an unread badge, a toast message, and server-pushed live updates. Notifications link directly to the claim to review.
+2. **Match with real-world needs (round two).** Students who lost something could only search and wait. **Change:** we added **lost reports**, with a Found/Lost switch on Browse, "I lost something" and "I found something" buttons, and an **I found this** response flow that notifies the owner.
+
+## Deploy (Render)
+
+The repository includes `render.yaml`. In Render, choose **New → Blueprint** and connect this repository. The free plan starts the service with `npm start`, and the database file is rebuilt from the starter data whenever the service restarts. To keep data across restarts, attach a persistent disk and set `DB_PATH` to a path on it.
 
 ## Assets
 
-The browser draws the campus schematic from bundled building and street positions based on the [Illinois Facilities & Services campus map](https://docs.fs.illinois.edu/wp-content/uploads/2025/03/AP0001_M014-UI-Campus-Map-formerly-GIS_148.pdf).
-
-The nine starter photos in `src/assets/items/` come from a single contact sheet made with built-in ImageGen.
-
-<details>
-<summary>ImageGen prompt</summary>
-
-Use case: photorealistic-natural. Asset: a single edge-to-edge 3 by 3 contact sheet atlas for a UIUC campus lost-and-found web app, landscape overall aspect ratio 3:2. Exactly nine independent realistic candid product photographs, perfectly equal rectangular cells meeting at the exact thirds of the canvas, no gutters or borders. Each object is comfortably centered inside its cell, fully within that cell with plenty of margin and no crossing between cells. Left to right top row: cobalt blue reusable metal water bottle on a pale cool-gray library desk; black wireless earbuds in a small charging case on pale beige wooden tabletop; brass keys on a dark navy cloth lanyard on light gray stone. Middle row: red unbranded closed clothbound pocket notebook on a pale beige desk; olive green baseball cap on light sage-gray tabletop; ivory USB-C charging adapter and neatly coiled cable on a desaturated lilac gray desktop. Bottom row: black folding umbrella on a pale blue-gray table; compact tan fabric zip pencil pouch on a warm white desk; light gray knit gloves on an off-white library table. Campus student found-object photography, softly lit window daylight, realistic textures, quiet backgrounds, gently elevated camera close-ups, cohesive colors. No labels, words, handwriting, visible brands, hands, or people.
-
-</details>
+The campus schematic is drawn in the browser from building and street positions based on the [Illinois Facilities & Services campus map](https://docs.fs.illinois.edu/wp-content/uploads/2025/03/AP0001_M014-UI-Campus-Map-formerly-GIS_148.pdf). The nine starter photos in `src/assets/items/` come from a single contact sheet made with built-in ImageGen.
