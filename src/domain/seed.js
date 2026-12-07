@@ -1,6 +1,13 @@
 import { daysBefore, todayOnCampus } from './model.js'
 
-const items = [
+/** Fictional starter accounts. Their password is documented in the README for graders. */
+export const seedUsers = [
+  { id: 'avery', name: 'Avery Chen', email: 'avery@example.test' },
+  { id: 'jordan', name: 'Jordan Lee', email: 'jordan@example.test' },
+]
+export const seedPassword = 'illini-demo-2026'
+
+const found = [
   ['bottle', 'Blue metal water bottle', 'accessories', 'grainger', 'avery', 0,
     'Found on a second-floor study table near the windows. It has a black carry-loop cap.',
     'What marking is on the bottom of the bottle?'],
@@ -30,24 +37,38 @@ const items = [
     'What pattern is on the inside of the cuffs?'],
 ]
 
-export function seedDemo(now = new Date()) {
+const lost = [
+  ['lost-icard', 'Student ID in a clear sleeve', 'keys', 'cif', 'jordan', 0,
+    'Lost my student ID in a clear plastic sleeve with a small orange sticker. I was in the second-floor study area most of the afternoon.'],
+  ['lost-calculator', 'Graphing calculator', 'electronics', 'ece', 'avery', 2,
+    'Gray graphing calculator with a slide-on cover. I think I left it in a lecture hall after an exam.'],
+  ['lost-scarf', 'Striped wool scarf', 'clothing', 'main', 'jordan', 6,
+    'Navy and white striped scarf. Probably dropped it near the main reading room entrance.'],
+]
+
+export function seedData(now = new Date()) {
   const today = todayOnCampus(now)
-  const listings = items.map(([id, title, category, buildingId, finderId, age, description, question]) => {
+  const listing = (kind) => ([id, title, category, buildingId, ownerId, age, description, question = null]) => {
     const foundDate = daysBefore(today, age)
     return {
-      id, title, category, finderId, description, question, foundDate, status: 'open',
+      id, kind, title, category, ownerId, description, question, foundDate, status: 'open',
       createdAt: `${foundDate}T20:00:00.000Z`,
-      photo: { sample: id },
+      photoSample: kind === 'found' ? id : null,
       location: { buildingId },
     }
-  })
+  }
+  const listings = [...found.map(listing('found')), ...lost.map(listing('lost'))]
+  const notebook = listings.find(({ id }) => id === 'notebook')
+  const claimTime = `${daysBefore(today, 1)}T19:00:00.000Z`
   return {
     listings,
     claims: [{
       id: 'notebook-claim', listingId: 'notebook', claimantId: 'jordan', status: 'pending',
-      question: listings.find(({ id }) => id === 'notebook').question,
-      answer: 'My initials, JL, and the course number CS 409.',
-      createdAt: `${daysBefore(today, 1)}T19:00:00.000Z`,
+      question: notebook.question, answer: 'My initials, JL, and the course number CS 409.', createdAt: claimTime,
+    }],
+    notifications: [{
+      id: 'notebook-claim-note', userId: 'avery', type: 'claim-submitted', listingId: 'notebook', claimId: 'notebook-claim',
+      message: 'Jordan Lee sent a claim for “Red pocket notebook”.', createdAt: claimTime,
     }],
   }
 }

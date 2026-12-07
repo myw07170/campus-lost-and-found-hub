@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Building2, Camera, ImagePlus, MapPin, ShieldCheck } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router'
-import { useDemo } from '../DemoContext.jsx'
+import { ArrowLeft, ArrowRight, Bell, Building2, Camera, HandHeart, ImagePlus, MapPin, PackageSearch, ShieldCheck, Trash2 } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useApp } from '../AppContext.jsx'
 import { CampusMap, MapAttribution, mapPosition } from '../components/CampusMap.jsx'
-import { AccountGate, BlankState, Category, ErrorMessage, ItemMeta, ItemPhoto } from '../components/ui.jsx'
+import { AccountGate, BlankState, Category, ErrorMessage, ItemMeta, ItemPhoto, KindBadge } from '../components/ui.jsx'
 import { buildings, locationLabel, nearestBuilding } from '../domain/campus.js'
 import { categories, draftErrors, todayOnCampus } from '../domain/model.js'
 
@@ -49,12 +49,13 @@ function Field({ id, label, error, children, className = '' }) {
   )
 }
 
-function ReportEditor({ listing }) {
-  const { mutate, setNotice } = useDemo()
+function ReportEditor({ listing, kind }) {
+  const { mutate, setNotice } = useApp()
   const navigate = useNavigate()
   const [draft, setDraft] = useState(() => listing ?? {
-    title: '', description: '', category: '', foundDate: todayOnCampus(), question: '', photo: null, location: null,
+    kind, title: '', description: '', category: '', foundDate: todayOnCampus(), question: '', photo: null, location: null,
   })
+  const lost = draft.kind === 'lost'
   const [mode, setMode] = useState(listing?.location.pin ? 'pin' : 'building')
   const [proposedPin, setProposedPin] = useState(null)
   const [errors, setErrors] = useState({})
@@ -64,7 +65,7 @@ function ReportEditor({ listing }) {
   const [saveError, setSaveError] = useState('')
   const request = useRef(0)
   const titleRef = useRef(null)
-  const backTo = listing ? '/activity?tab=reports' : '/'
+  const backTo = listing ? '/activity?tab=reports' : lost ? '/?kind=lost' : '/'
 
   function update(field, value) {
     setDraft((current) => ({ ...current, [field]: value }))
@@ -105,7 +106,7 @@ function ReportEditor({ listing }) {
     const next = draftErrors(draft)
     if (proposedPin) next.location = 'Confirm this pin before reviewing the report.'
     setErrors(next)
-    const firstField = ['title', 'category', 'foundDate', 'description', 'photo', 'location', 'question'].find((field) => next[field])
+    const firstField = ['kind', 'title', 'category', 'foundDate', 'description', 'photo', 'location', 'question'].find((field) => next[field])
     if (firstField) {
       requestAnimationFrame(() => document.getElementById(`report-${firstField}`)?.focus())
     } else {
@@ -119,9 +120,11 @@ function ReportEditor({ listing }) {
     setSaveError('')
     try {
       const id = await mutate({ type: listing ? 'edit' : 'publish', listingId: listing?.id, draft })
-      setNotice(listing ? 'Report updated.' : 'Report published. It now appears in Browse.')
+      setNotice(listing ? 'Post updated.' : lost
+        ? 'Lost report posted. We’ll notify you when someone says they found it.'
+        : 'Found item posted. We’ll notify you when someone claims it.')
       navigate(`/items/${id}`, {
-        state: { backTo, backLabel: listing ? 'Back to My Reports' : 'Browse items' },
+        state: { backTo, backLabel: listing ? 'Back to My Activity' : 'Browse items' },
       })
     } catch (issue) {
       setSaveError(issue.message || 'Could not save the report. Your draft is ready to retry.')
@@ -135,11 +138,13 @@ function ReportEditor({ listing }) {
 
   return (
     <div className="inner-page report-page">
-      <Link className="back-link" to={backTo}><ArrowLeft size={17} aria-hidden="true" /> {listing ? 'My Reports' : 'Browse items'}</Link>
+      <Link className="back-link" to={listing ? backTo : '/report'}><ArrowLeft size={17} aria-hidden="true" /> {listing ? 'My Activity' : 'Change post type'}</Link>
       <header className="page-heading">
         <div>
-          <h1 tabIndex={-1} ref={titleRef}>{review ? 'Review your report' : listing ? 'Edit report' : 'Report a found item'}</h1>
-          <p>{review ? 'Check how the item will appear before you save.' : 'Give the owner enough information to recognize the item.'}</p>
+          <h1 tabIndex={-1} ref={titleRef}>{review ? 'Review your post' : listing ? 'Edit post' : lost ? 'Report a lost item' : 'Report a found item'}</h1>
+          <p>{review ? 'Check how it will appear before you publish.' : lost
+            ? 'Describe what you lost so anyone who picked it up can recognize it.'
+            : 'Give the owner enough information to recognize the item.'}</p>
         </div>
         <ol className="report-steps" aria-label="Report progress">
           <li aria-current={review ? undefined : 'step'}><span>1</span> Item details</li>
@@ -149,18 +154,20 @@ function ReportEditor({ listing }) {
 
       {review ? (
         <div className="review-layout">
-          <div className="detail-photo"><ItemPhoto photo={draft.photo} alt={draft.title} eager /></div>
+          <div className="detail-photo"><ItemPhoto photo={draft.photo} alt={draft.title} eager lost={lost} /></div>
           <div className="panel review-panel">
-            <Category id={draft.category} />
+            <div className="item-badges"><KindBadge kind={draft.kind} /><Category id={draft.category} /></div>
             <h2>{draft.title}</h2>
             <ItemMeta listing={draft} />
             <p className="item-description">{draft.description}</p>
-            <div className="form-tip"><ShieldCheck size={21} aria-hidden="true" /><div><strong>Question shown to claimants</strong><p>{draft.question}</p></div></div>
+            {lost
+              ? <div className="form-tip"><Bell size={21} aria-hidden="true" /><div><strong>How you’ll hear back</strong><p>When someone says they found it, you’ll get a notification and can confirm whether it’s yours.</p></div></div>
+              : <div className="form-tip"><ShieldCheck size={21} aria-hidden="true" /><div><strong>Question shown to claimants</strong><p>{draft.question}</p></div></div>}
             <ErrorMessage>{saveError}</ErrorMessage>
             <div className="inline-actions review-actions">
               <button className="button button-secondary" type="button" disabled={busy} onClick={() => changeStep(false)}>Back to edit</button>
               <button className="button button-primary" type="button" disabled={busy} onClick={publish}>
-                {busy ? 'Saving…' : listing ? 'Save changes' : 'Publish report'} <ArrowRight size={18} aria-hidden="true" />
+                {busy ? 'Saving…' : listing ? 'Save changes' : 'Publish post'} <ArrowRight size={18} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -171,7 +178,8 @@ function ReportEditor({ listing }) {
             <h2>Item details</h2>
             <div className="form-grid">
               <Field id="report-title" label="Item name" error={errors.title} className="span-fields">
-                <input className="control" {...fieldProps('report-title', errors.title)} required maxLength={80} placeholder="e.g. Blue metal water bottle"
+                <input className="control" {...fieldProps('report-title', errors.title)} required maxLength={80}
+                  placeholder={lost ? 'e.g. Gray graphing calculator' : 'e.g. Blue metal water bottle'}
                   value={draft.title} onChange={(event) => update('title', event.target.value)} />
               </Field>
               <Field id="report-category" label="Category" error={errors.category}>
@@ -181,20 +189,23 @@ function ReportEditor({ listing }) {
                   {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                 </select>
               </Field>
-              <Field id="report-foundDate" label="Date found" error={errors.foundDate}>
+              <Field id="report-foundDate" label={lost ? 'Date lost (best guess)' : 'Date found'} error={errors.foundDate}>
                 <input type="date" className="control" {...fieldProps('report-foundDate', errors.foundDate)} required max={todayOnCampus()}
                   value={draft.foundDate} onChange={(event) => update('foundDate', event.target.value)} />
               </Field>
               <Field id="report-description" label="Public description" error={errors.description} className="span-fields">
                 <textarea className="control" {...fieldProps('report-description', errors.description)} required rows="3" maxLength={600}
-                  placeholder="Describe the item and the area where you found it." value={draft.description}
+                  placeholder={lost ? 'Color, size, stickers, what was inside, and where you last had it.' : 'Describe the item and the area where you found it.'}
+                  value={draft.description}
                   onChange={(event) => update('description', event.target.value)} />
               </Field>
             </div>
           </section>
           <section className="panel form-panel">
-            <h2>Item photo</h2>
-            <p>Show the item clearly. Keep names, IDs, contact details, and the verification answer out of the photo and public description.</p>
+            <h2>Item photo{lost && <span className="optional"> · optional</span>}</h2>
+            <p>{lost
+              ? 'A photo of the item, or one that looks like it, helps finders recognize it. Leave out ID numbers and personal details.'
+              : 'Show the item clearly. Keep names, IDs, contact details, and the verification answer out of the photo and public description.'}</p>
             <div className="photo-input">
               {draft.photo && <div className="upload-preview"><ItemPhoto photo={draft.photo} alt="Selected item photo" eager /></div>}
               <label className="upload-target" htmlFor="report-photo">
@@ -204,11 +215,16 @@ function ReportEditor({ listing }) {
                 <strong>{readingPhoto ? 'Preparing photo…' : draft.photo ? 'Replace photo' : 'Choose a photo'}</strong>
                 <small>JPG, PNG, or WebP · up to 10 MB</small>
               </label>
+              {lost && draft.photo && (
+                <button type="button" className="button button-quiet remove-photo" onClick={() => update('photo', null)}>
+                  <Trash2 size={16} aria-hidden="true" /> Remove
+                </button>
+              )}
             </div>
             {errors.photo && <p className="field-error" id="report-photo-error">{errors.photo}</p>}
           </section>
           <section className="panel form-panel">
-            <h2>Found location</h2>
+            <h2>{lost ? 'Where you last had it' : 'Found location'}</h2>
             <div className="location-switch" role="group" aria-label="How to add a location">
               <button type="button" className={`button ${mode === 'building' ? 'button-blue' : 'button-secondary'}`}
                 aria-pressed={mode === 'building'} onClick={() => { if (mode !== 'building') switchMode('building') }}><Building2 size={18} /> Choose a building</button>
@@ -219,13 +235,13 @@ function ReportEditor({ listing }) {
               <Field id="report-location" label="Campus building" error={errors.location}>
                 <select className="control" {...fieldProps('report-location', errors.location)} required
                   value={draft.location?.buildingId ?? ''} onChange={(event) => update('location', { buildingId: event.target.value })}>
-                  <option value="">Choose where you found it</option>
+                  <option value="">{lost ? 'Choose the closest building' : 'Choose where you found it'}</option>
                   {buildings.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                 </select>
               </Field>
             ) : (
               <div id="report-location" tabIndex={-1}>
-                <p className="pin-instructions">Click or tap the map where you found the item, then confirm the location.</p>
+                <p className="pin-instructions">Click or tap the map where you {lost ? 'think you lost' : 'found'} the item, then confirm the location.</p>
                 <CampusMap onPick={(x, y) => setProposedPin({ x, y })}>
                   {activePin && <span className="map-marker drop-pin" style={mapPosition(activePin)}><MapPin size={19} /></span>}
                 </CampusMap>
@@ -243,7 +259,7 @@ function ReportEditor({ listing }) {
               </div>
             )}
           </section>
-          <section className="panel form-panel">
+          {!lost && <section className="panel form-panel">
             <h2>Ownership check</h2>
             <p>Ask about a detail only the owner would know. You’ll use their answer to decide whether to approve a claim.</p>
             <Field id="report-question" label="Verification question" error={errors.question}>
@@ -251,10 +267,10 @@ function ReportEditor({ listing }) {
                 placeholder="e.g. What is written on the bottom of the bottle?" value={draft.question}
                 onChange={(event) => update('question', event.target.value)} />
             </Field>
-          </section>
+          </section>}
           <div className="form-actions">
             <Link className="button button-secondary" to={backTo}>Cancel</Link>
-            <button type="submit" className="button button-primary" disabled={readingPhoto}>Review report <ArrowRight size={18} aria-hidden="true" /></button>
+            <button type="submit" className="button button-primary" disabled={readingPhoto}>Review post <ArrowRight size={18} aria-hidden="true" /></button>
           </div>
         </form>
       )}
@@ -262,15 +278,41 @@ function ReportEditor({ listing }) {
   )
 }
 
+function KindChooser() {
+  return (
+    <div className="inner-page report-page">
+      <Link className="back-link" to="/"><ArrowLeft size={17} aria-hidden="true" /> Browse items</Link>
+      <header className="page-heading"><div><h1>What happened?</h1><p>Choose one to get started. It takes about a minute.</p></div></header>
+      <div className="kind-choices">
+        <Link className="kind-choice" to="/report?kind=lost">
+          <span className="kind-choice-icon lost"><HandHeart size={28} aria-hidden="true" /></span>
+          <strong>I lost something</strong>
+          <span>Post a lost report so anyone who picked it up can tell you where it is.</span>
+          <ArrowRight size={18} aria-hidden="true" className="kind-choice-arrow" />
+        </Link>
+        <Link className="kind-choice" to="/report?kind=found">
+          <span className="kind-choice-icon"><PackageSearch size={28} aria-hidden="true" /></span>
+          <strong>I found something</strong>
+          <span>Post what you found with a question only the real owner can answer.</span>
+          <ArrowRight size={18} aria-hidden="true" className="kind-choice-arrow" />
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 export function ReportForm() {
   const { id } = useParams()
-  const { actorId, data } = useDemo()
-  if (!actorId) return <AccountGate title="Sign in to report an item">Choose a demo account to continue.</AccountGate>
+  const [params] = useSearchParams()
+  const { actorId, data } = useApp()
+  const kind = ['lost', 'found'].includes(params.get('kind')) ? params.get('kind') : null
+  if (!actorId) return <AccountGate title="Sign in to post an item">You need an account so people can reach you about your post.</AccountGate>
   const listing = id ? data.listings.find((item) => item.id === id) : undefined
-  if (id && (listing?.finderId !== actorId || listing.status !== 'open')) {
-    return <BlankState title="This report can’t be edited" action={<Link className="button button-primary" to="/activity">Go to My Reports</Link>}>
-      Only the finder can edit an open report.
+  if (id && (listing?.ownerId !== actorId || listing.status !== 'open')) {
+    return <BlankState title="This post can’t be edited" action={<Link className="button button-primary" to="/activity">Go to My Activity</Link>}>
+      Only the person who posted it can edit an open post.
     </BlankState>
   }
-  return <ReportEditor key={`${actorId}:${id ?? 'new'}`} listing={listing} />
+  if (!id && !kind) return <KindChooser />
+  return <ReportEditor key={`${actorId}:${id ?? kind}`} listing={listing} kind={listing?.kind ?? kind} />
 }
