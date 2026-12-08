@@ -1,6 +1,6 @@
 # Campus Lost & Found Hub
 
-Illini Finders · CS 409 Final Project
+Illini Finders · CS 409 Final Project · [Open the live app](https://campus-lost-and-found-fgwa.onrender.com/#/)
 
 University of Illinois students can search for lost belongings, post items they’ve found, and arrange a handoff after verifying ownership. All starter data and accounts are fictional.
 
